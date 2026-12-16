@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twinlight Atelier — Spot the Difference</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #22304a; --paper: #fdf6e9; --accent: #e4572e; --teal: #177e89;
+    --gold: #f2b134; --good: #1faa59; --panel: #fffdf6;
+  }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+    background: radial-gradient(1200px 700px at 50% -10%, #ffe9c4, #f7d9a8 55%, #eec27f);
+    color: var(--ink); min-height: 100vh; padding: 10px 14px 14px;
+    user-select: none; -webkit-user-select: none;
+  }
+  #app { max-width: 1240px; margin: 0 auto; }
+  header {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    background: var(--panel); border: 3px solid var(--ink); border-radius: 16px;
+    padding: 8px 16px; box-shadow: 0 4px 0 rgba(34,48,74,.35);
+  }
+  h1 { font-size: 27px; letter-spacing: .5px; white-space: nowrap; }
+  h1 .twin { color: var(--accent); } h1 .light { color: var(--teal); }
+  .tagline { font-size: 12.5px; color: #5a6a86; font-weight: bold; }
+  .hud { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; align-items: center; }
+  .pill {
+    background: #fff3d6; border: 2px solid var(--ink); border-radius: 999px;
+    padding: 4px 13px; font-weight: bold; font-size: 15px; white-space: nowrap;
+  }
+  .pill.remain { background: var(--accent); color: #fff; font-size: 17px; }
+  .pill.score { background: #dff3e4; }
+  .pill.time.low { background: #ffd9d2; color: #a12c12; }
+  #timerbar { height: 10px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; overflow: hidden; margin: 9px 2px 0; }
+  #timerfill { height: 100%; width: 100%; background: linear-gradient(90deg, var(--teal), var(--gold), var(--accent)); transition: width .25s linear; }
+  #stage { display: flex; gap: 14px; margin-top: 10px; }
+  .frame { flex: 1 1 0; min-width: 0; }
+  .frame figcaption {
+    text-align: center; font-weight: bold; font-size: 14px; letter-spacing: 2px;
+    padding: 3px 0 5px; color: #6b4a1f;
+  }
+  canvas.scene {
+    width: 100%; display: block; border: 4px solid var(--ink); border-radius: 14px;
+    background: #bfe3ee; box-shadow: 0 5px 0 rgba(34,48,74,.35); cursor: crosshair;
+  }
+  canvas.scene:focus { outline: 4px solid var(--gold); outline-offset: 2px; }
+  #controls { display: flex; gap: 8px; align-items: center; margin-top: 11px; flex-wrap: wrap; }
+  button {
+    font: inherit; font-weight: bold; font-size: 15px; cursor: pointer;
+    border: 2.5px solid var(--ink); border-radius: 12px; padding: 7px 16px;
+    background: #fff; color: var(--ink); box-shadow: 0 3px 0 rgba(34,48,74,.4);
+  }
+  button:hover { background: #fff3d6; } button:active { transform: translateY(2px); box-shadow: none; }
+  button:disabled { opacity: .45; cursor: default; transform: none; }
+  button.primary { background: var(--teal); color: #fff; }
+  button.warn { background: var(--gold); }
+  #dots { display: flex; gap: 5px; margin-left: 6px; }
+  .dot { width: 17px; height: 17px; border-radius: 50%; border: 2.5px solid var(--ink); background: #fff; }
+  .dot.found { background: var(--good); }
+  #message { margin-left: auto; font-weight: bold; font-size: 16px; min-height: 22px; text-align: right; }
+  #message.good { color: var(--good); } #message.bad { color: var(--accent); }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(24,32,52,.62);
+    display: flex; align-items: center; justify-content: center; z-index: 5; padding: 18px;
+  }
+  .overlay[hidden] { display: none; }
+  .card {
+    background: var(--paper); border: 4px solid var(--ink); border-radius: 22px;
+    max-width: 660px; width: 100%; padding: 26px 34px; text-align: center;
+    box-shadow: 0 10px 0 rgba(0,0,0,.3); max-height: 92vh; overflow: auto;
+  }
+  .card h2 { font-size: 38px; margin-bottom: 6px; }
+  .card p { font-size: 16.5px; line-height: 1.5; margin: 8px 0; }
+  .card .levels { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; margin: 14px 0 4px; }
+  .card .levels span { background: #fff; border: 2px solid var(--ink); border-radius: 999px; padding: 4px 12px; font-weight: bold; font-size: 13.5px; }
+  .diffrow { display: flex; gap: 9px; justify-content: center; margin: 16px 0 6px; flex-wrap: wrap; }
+  .diffrow button.sel { background: var(--accent); color: #fff; }
+  .card .big { font-size: 19px; padding: 11px 30px; margin-top: 14px; }
+  .keys { text-align: left; display: inline-block; margin: 10px auto; font-size: 15.5px; line-height: 1.75; }
+  kbd { background: #fff; border: 2px solid var(--ink); border-bottom-width: 4px; border-radius: 6px; padding: 0 7px; font-family: inherit; font-weight: bold; }
+  .stats { display: flex; gap: 10px; justify-content: center; margin: 14px 0 4px; flex-wrap: wrap; }
+  .stats div { background: #fff; border: 2.5px solid var(--ink); border-radius: 14px; padding: 8px 18px; }
+  .stats b { display: block; font-size: 26px; } .stats small { font-weight: bold; color: #5a6a86; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  footer { text-align: center; font-size: 12.5px; color: #7a5a28; font-weight: bold; margin-top: 9px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <h1><span class="twin">Twinlight</span> <span class="light">Atelier</span></h1>
+      <div class="tagline" id="levelname">Spot the difference · five hand-painted scenes</div>
+    </div>
+    <div class="hud">
+      <span class="pill remain" id="remain">7 differences remain</span>
+      <span class="pill score" id="score">Score 0</span>
+      <span class="pill" id="streak">Streak ×0</span>
+      <span class="pill" id="hearts" title="Mistakes left">♥♥♥♥♥</span>
+      <span class="pill time" id="time">3:00</span>
+    </div>
+  </header>
+  <div id="timerbar"><div id="timerfill"></div></div>
+
+  <main id="stage">
+    <figure class="frame">
+      <figcaption>ORIGINAL</figcaption>
+      <canvas id="left" class="scene" width="600" height="450" tabindex="0"
+        aria-label="Original picture. Click a spot that differs from the twin picture."></canvas>
+    </figure>
+    <figure class="frame">
+      <figcaption>TWIN</figcaption>
+      <canvas id="right" class="scene" width="600" height="450" tabindex="0"
+        aria-label="Twin picture. Click a spot that differs from the original picture."></canvas>
+    </figure>
+  </main>
+
+  <div id="controls">
+    <button id="hint" class="warn">Hint (H) · 3 left</button>
+    <button id="pause">Pause (P)</button>
+    <button id="help">How to play</button>
+    <button id="mute">Sound: on</button>
+    <button id="restart">Restart level</button>
+    <div id="dots" aria-hidden="true"></div>
+    <div id="message" role="status"></div>
+  </div>
+  <footer>Click either picture where they differ · Arrow keys move the ring, Enter marks, Tab switches picture · Wrong clicks cost a heart</footer>
+</div>
+
+<div class="overlay" id="menu">
+  <div class="card">
+    <h2><span style="color:var(--accent)">Twinlight</span> <span style="color:var(--teal)">Atelier</span></h2>
+    <p>Every painting in the atelier has a twin — and someone has quietly
+       repainted a few details. Study both pictures, click each difference
+       on <b>either</b> side, and clear all five scenes before the light fades.</p>
+    <div class="levels">
+      <span>1 · Harbor Market</span><span>2 · Mountain Cabin</span><span>3 · Garden Festival</span>
+      <span>4 · Bakery Street at Dusk</span><span>5 · Oasis Camp</span>
+    </div>
+    <p><b>Choose your light:</b></p>
+    <div class="diffrow" id="diffrow">
+      <button data-diff="relaxed">Relaxed · no rush, 5 hints</button>
+      <button data-diff="classic" class="sel">Classic · 3 hints</button>
+      <button data-diff="expert">Expert · 2 hints, small rings</button>
+    </div>
+    <button class="primary big" id="start">Start hunting</button>
+    <p id="bestline"></p>
+  </div>
+</div>
+
+<div class="overlay" id="sheet" hidden>
+  <div class="card" id="sheetcard"></div>
+</div>
+
+<div class="sr" aria-live="polite" id="srstatus"></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
